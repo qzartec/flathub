@@ -1,0 +1,48 @@
+app-id: io.github.qzartec.QuasarTerminal
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: quasar-terminal
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --socket=pulseaudio
+  - --talk-name=org.freedesktop.secrets
+  - --filesystem=home
+modules:
+  - name: quasar-terminal
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/quasar-terminal/cargo
+        OPENSSL_NO_VENDOR: '1'
+    build-commands:
+      - |
+        for crate_dir in cargo/ironrdp-git/crates/*; do
+          if [ -f "$crate_dir/Cargo.toml" ]; then
+            name=$(basename "$crate_dir")
+            if [ ! -e "cargo/vendor/$name" ]; then
+              cp -a "$crate_dir" "cargo/vendor/$name"
+              printf '{"files":{},"package":null}' > "cargo/vendor/$name/.cargo-checksum.json"
+            fi
+          fi
+        done
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/quasar-terminal /app/bin/quasar-terminal
+      - install -Dm644 assets/codebase-256.png /app/share/icons/hicolor/256x256/apps/io.github.qzartec.QuasarTerminal.png
+      - sed 's/^Icon=.*/Icon=io.github.qzartec.QuasarTerminal/' packaging/linux/quasar-terminal.desktop > /tmp/io.github.qzartec.QuasarTerminal.desktop
+      - install -Dm644 /tmp/io.github.qzartec.QuasarTerminal.desktop /app/share/applications/io.github.qzartec.QuasarTerminal.desktop
+      - install -Dm644 packaging/linux/io.github.qzartec.QuasarTerminal.metainfo.xml /app/share/metainfo/io.github.qzartec.QuasarTerminal.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/io.github.qzartec.QuasarTerminal/LICENSE
+      - install -Dm644 NOTICE /app/share/licenses/io.github.qzartec.QuasarTerminal/NOTICE
+    sources:
+      - type: git
+        url: https://github.com/qzartec/quasar.git
+        commit: b36ea805f3a35425855a885a99a6d58cd201cab4
+      - cargo-sources.json
